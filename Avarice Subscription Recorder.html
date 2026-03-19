@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#0a0a0a"/>
+<meta name="description" content="Avarice – Expose your subscriptions. Sever the weak."/>
+<title>AVARICE – Subscription Auditor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Rajdhani:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+<style>
+/* ============================================================
+   DESIGN TOKENS – Chrome Hearts Gothic Luxury
+   ============================================================ */
+:root{
+  --black:#0a0a0a;
+  --charcoal:#141414;
+  --iron:#1e1e1e;
+  --silver:#c0c0c0;
+  --silver-bright:#e8e8e8;
+  --gold:#8a7340;
+  --blood:#6b1a1a;
+  --blood-bright:#c0392b;
+  --white:#f0f0f0;
+  --mono:'Share Tech Mono',monospace;
+  --sans:'Rajdhani',sans-serif;
+  --gothic:'UnifrakturMaguntia',cursive;
+  --radius:4px;
+  --glow:0 0 12px rgba(192,192,192,.25);
+  --glow-red:0 0 12px rgba(192,57,43,.45);
+}
+
+/* ============================================================  BASE  */
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  background:var(--black);
+  color:var(--white);
+  font-family:var(--sans);
+  font-size:16px;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* Marble texture overlay */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background:
+    repeating-linear-gradient(115deg,transparent 0,transparent 60px,rgba(255,255,255,.012) 60px,rgba(255,255,255,.012) 61px),
+    repeating-linear-gradient(25deg,transparent 0,transparent 90px,rgba(255,255,255,.008) 90px,rgba(255,255,255,.008) 91px);
+  pointer-events:none;z-index:0;
+}
+
+/* ============================================================ SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--black)}
+::-webkit-scrollbar-thumb{background:var(--silver);border-radius:2px}
+
+/* ============================================================ TYPOGRAPHY */
+h1,h2,h3{font-family:var(--gothic);font-weight:400;letter-spacing:.04em}
+.mono{font-family:var(--mono)}
+
+/* ============================================================ UTILS */
+.hidden{display:none!important}
+.flex{display:flex}
+.col{flex-direction:column}
+.center{align-items:center;justify-content:center}
+.gap8{gap:8px}
+.gap16{gap:16px}
+.rel{position:relative}
+
+/* ============================================================  CROSS DIVIDER */
+.cross-divider{
+  display:flex;align-items:center;gap:12px;color:var(--silver);opacity:.4;
+  font-size:.7rem;letter-spacing:.15em;text-transform:uppercase;margin:16px 0;
+}
+.cross-divider::before,.cross-divider::after{content:'';flex:1;height:1px;background:var(--silver)}
+
+/* ============================================================ BUTTONS */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:transparent;border:1px solid var(--silver);color:var(--silver-bright);
+  font-family:var(--sans);font-weight:700;font-size:.85rem;letter-spacing:.12em;
+  text-transform:uppercase;padding:10px 22px;border-radius:var(--radius);
+  cursor:pointer;transition:all .25s ease;white-space:nowrap;
+}
+.btn:hover{background:var(--silver);color:var(--black);box-shadow:var(--glow)}
+.btn.danger{border-color:var(--blood-bright);color:var(--blood-bright)}
+.btn.danger:hover{background:var(--blood-bright);color:var(--white);box-shadow:var(--glow-red)}
+.btn.solid{background:var(--silver);color:var(--black)}
+.btn.solid:hover{background:var(--silver-bright)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn:disabled:hover{background:transparent;color:var(--silver-bright);box-shadow:none}
+
+/* ============================================================ INPUTS */
+input[type=text],input[type=email],input[type=number],input[type=date],select,textarea{
+  background:var(--iron);border:1px solid #333;border-radius:var(--radius);
+  color:var(--white);font-family:var(--sans);font-size:1rem;padding:12px 16px;
+  width:100%;outline:none;transition:border-color .2s;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--silver)}
+select option{background:var(--iron);color:var(--white)}
+
+/* Form grid */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.form-label{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#666;
+  font-family:var(--mono);margin-bottom:6px;display:block}
+.form-group{display:flex;flex-direction:column}
+.form-hint{font-size:.7rem;color:#555;font-family:var(--mono);margin-top:4px}
+@media(max-width:480px){.form-grid{grid-template-columns:1fr}}
+
+/* ============================================================ SCREEN SYSTEM */
+.screen{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;z-index:10;
+  background:var(--black);padding:24px;
+  transition:opacity .5s ease,transform .5s ease;
+}
+.screen.out{opacity:0;transform:scale(.97);pointer-events:none}
+
+/* ============================================================ GATE SCREEN */
+#gate{text-align:center}
+.gate-logo{font-family:var(--gothic);font-size:clamp(3rem,10vw,6rem);
+  color:var(--silver);text-shadow:0 0 40px rgba(192,192,192,.3)}
+.gate-sub{font-family:var(--mono);font-size:.75rem;letter-spacing:.3em;color:#555;margin-bottom:48px}
+.gate-demand{font-size:1rem;letter-spacing:.2em;color:#888;margin-bottom:20px}
+.gate-input-wrap{width:100%;max-width:380px;position:relative;margin:0 auto 24px}
+.gate-input-wrap input{text-align:center;font-size:1.1rem;background:transparent;border:none;
+  border-bottom:1px solid var(--silver);border-radius:0;padding:12px 8px}
+.gate-enter{margin-top:12px;min-width:200px}
+
+/* ============================================================ MAIN APP */
+#app{
+  position:relative;z-index:1;display:none;flex-direction:column;
+  min-height:100vh;width:100%;max-width:1100px;margin:0 auto;padding:0 16px 80px;
+}
+
+/* ============================================================ HEADER */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:20px 0 16px;border-bottom:1px solid #222;
+  flex-wrap:wrap;gap:12px;
+}
+.logo-wrap h1{font-size:clamp(1.6rem,5vw,2.6rem);color:var(--silver);
+  text-shadow:0 0 20px rgba(192,192,192,.2)}
+.logo-wrap p{font-family:var(--mono);font-size:.65rem;color:#555;letter-spacing:.2em}
+.header-right{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.greeting{font-size:.85rem;color:#666;letter-spacing:.08em}
+.greeting span{color:var(--silver-bright);font-weight:700}
+
+/* Currency selector */
+.currency-select{
+  background:var(--iron);border:1px solid #333;border-radius:var(--radius);
+  color:var(--silver);font-family:var(--mono);font-size:.78rem;padding:7px 10px;
+  cursor:pointer;outline:none;width:auto;transition:border-color .2s;
+}
+.currency-select:hover,.currency-select:focus{border-color:var(--silver)}
+
+/* ============================================================ STATS BAR */
+.stats-bar{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+  gap:12px;margin:24px 0;
+}
+.stat-card{
+  background:var(--iron);border:1px solid #222;border-radius:var(--radius);
+  padding:16px;text-align:center;transition:border-color .2s;
+}
+.stat-card:hover{border-color:var(--silver)}
+.stat-card .val{font-family:var(--gothic);font-size:1.9rem;color:var(--silver-bright)}
+.stat-card .lbl{font-size:.7rem;letter-spacing:.12em;color:#666;text-transform:uppercase;margin-top:4px}
+.stat-card.alert-card .val{color:var(--blood-bright)}
+
+/* ============================================================ GUILT TRIP */
+#guilt-trip{
+  background:linear-gradient(135deg,var(--blood) 0%,#2a0a0a 100%);
+  border:1px solid var(--blood-bright);border-radius:var(--radius);
+  padding:18px 24px;margin-bottom:20px;display:none;
+}
+#guilt-trip p{font-size:.95rem;line-height:1.7;color:rgba(255,255,255,.85)}
+#guilt-trip strong{color:var(--blood-bright)}
+
+/* ============================================================ CONNECT SECTION */
+#connect-section{text-align:center;padding:40px 16px;border:1px dashed #222;border-radius:var(--radius);margin:16px 0}
+#connect-section p{color:#555;font-size:.9rem;margin-bottom:20px;letter-spacing:.06em}
+
+/* ============================================================ TERMINAL SCAN */
+#terminal{
+  background:#000;border:1px solid var(--silver);border-radius:var(--radius);
+  padding:20px;font-family:var(--mono);font-size:.78rem;color:#0f0;
+  max-height:200px;overflow-y:auto;margin:20px 0;display:none;
+}
+
+/* ============================================================ NAV TABS */
+.nav-tabs{display:flex;gap:0;border-bottom:1px solid #222;margin:24px 0 0}
+.tab-btn{
+  background:none;border:none;border-bottom:2px solid transparent;
+  color:#555;font-family:var(--sans);font-weight:700;font-size:.8rem;
+  letter-spacing:.1em;text-transform:uppercase;padding:10px 18px;cursor:pointer;
+  transition:all .2s;
+}
+.tab-btn:hover{color:var(--silver)}
+.tab-btn.active{color:var(--silver-bright);border-bottom-color:var(--silver)}
+
+/* ============================================================ SUBSCRIPTION CARDS */
+#subs-container{margin-top:16px}
+.sub-card{
+  background:var(--iron);border:1px solid #222;border-radius:var(--radius);
+  padding:16px 20px;display:flex;align-items:center;flex-wrap:wrap;gap:12px;
+  margin-bottom:10px;transition:all .3s ease;animation:fadeIn .4s ease;
+}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.sub-card:hover{border-color:#444}
+.sub-card.unused{border-color:var(--blood);background:linear-gradient(90deg,var(--iron),#1a0a0a)}
+.sub-card.ghost{border-color:#44344a;background:linear-gradient(90deg,var(--iron),#110c14)}
+.sub-card.cancelled{opacity:.45;border-style:dashed;filter:grayscale(.7)}
+
+.sub-icon{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:1.3rem;background:var(--black);border:1px solid #333;flex-shrink:0}
+.sub-info{flex:1;min-width:120px}
+.sub-name{font-weight:700;font-size:1rem;letter-spacing:.03em}
+.sub-meta{font-size:.75rem;color:#666;margin-top:3px;font-family:var(--mono)}
+.sub-meta .unused-badge{color:var(--blood-bright);font-weight:700;margin-left:8px}
+.sub-meta .ghost-badge{color:#a78bca;font-weight:700;margin-left:8px}
+
+.sub-price{font-family:var(--gothic);font-size:1.5rem;color:var(--silver);flex-shrink:0}
+.sub-cycle{font-size:.65rem;color:#666;text-align:right;margin-top:2px;font-family:var(--mono)}
+
+.sub-actions{display:flex;gap:8px;flex-shrink:0}
+
+/* Email modal */
+#email-modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:100;
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+#email-modal.open{display:flex}
+.modal-box{
+  background:var(--charcoal);border:1px solid var(--silver);border-radius:var(--radius);
+  padding:28px;max-width:600px;width:100%;position:relative;
+  max-height:90vh;overflow-y:auto;
+}
+.modal-box h3{font-family:var(--gothic);font-size:1.8rem;color:var(--silver);margin-bottom:16px}
+.modal-body{
+  background:var(--black);border:1px solid #333;border-radius:var(--radius);
+  padding:16px;font-family:var(--mono);font-size:.8rem;line-height:1.8;
+  color:#ccc;white-space:pre-wrap;margin-bottom:16px;
+}
+.modal-close{position:absolute;top:12px;right:16px;background:none;
+  border:none;color:#555;font-size:1.3rem;cursor:pointer}
+.modal-close:hover{color:var(--white)}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* Graveyard */
+#graveyard-section{margin-top:8px}
+.graveyard-card{
+  background:var(--charcoal);border:1px solid #1a1a1a;border-radius:var(--radius);
+  padding:14px 20px;display:flex;align-items:center;gap:12px;
+  margin-bottom:8px;opacity:.6;transition:opacity .2s;
+}
+.graveyard-card:hover{opacity:.85}
+.grave-name{flex:1;text-decoration:line-through;color:#555;font-size:.95rem}
+.grave-saved{color:#4caf50;font-family:var(--gothic);font-size:1.1rem}
+.grave-date{font-size:.7rem;color:#444;font-family:var(--mono)}
+
+/* Graveyard header */
+#graveyard-header{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;
+  background:var(--iron);border:1px solid #1a4a1a;border-radius:var(--radius);
+  padding:16px 20px;margin-bottom:16px;
+}
+#total-saved-val{font-family:var(--gothic);font-size:2rem;color:#4caf50}
+
+/* Empty state */
+.empty-state{text-align:center;padding:50px 24px;color:#333}
+.empty-state .icon{font-size:3rem;margin-bottom:16px;opacity:.4}
+.empty-state p{font-size:.9rem;letter-spacing:.06em}
+
+/* ============================================================ RESPONSIVE */
+@media(max-width:560px){
+  .sub-card{flex-direction:column;align-items:flex-start}
+  .sub-actions{width:100%}
+  .sub-actions .btn{flex:1}
+  .sub-price{font-size:1.2rem}
+  .stats-bar{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== GATE SCREEN ===================== -->
+<div class="screen" id="gate">
+  <div class="gate-logo">Avarice</div>
+  <div class="gate-sub">† subscription auditor †</div>
+  <p class="gate-demand">Identify Yourself, Mortal</p>
+  <div class="gate-input-wrap">
+    <input type="text" id="name-input" placeholder="Enter your name..." autocomplete="off" maxlength="40"/>
+  </div>
+  <button class="btn solid gate-enter" id="gate-btn">† Enter †</button>
+  <div style="margin-top:48px;font-size:.65rem;color:#333;letter-spacing:.15em;font-family:var(--mono)">
+    YOUR DATA NEVER LEAVES THIS DEVICE
+  </div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="app">
+  <header>
+    <div class="logo-wrap">
+      <h1>Avarice</h1>
+      <p>† subscription auditor †</p>
+    </div>
+    <div class="header-right">
+      <div class="greeting" id="greeting"></div>
+      <select class="currency-select" id="currency-select">
+        <option value="USD">$ USD</option>
+        <option value="EUR">€ EUR</option>
+        <option value="GBP">£ GBP</option>
+        <option value="INR">₹ INR</option>
+        <option value="JPY">¥ JPY</option>
+        <option value="CAD">$ CAD</option>
+        <option value="AUD">$ AUD</option>
+        <option value="AED">د.إ AED</option>
+        <option value="CHF">Fr CHF</option>
+        <option value="SGD">$ SGD</option>
+      </select>
+      <button class="btn solid" id="add-sub-btn" style="display:none">✦ Add Subscription</button>
+    </div>
+  </header>
+
+  <!-- Stats Bar -->
+  <div class="stats-bar" id="stats-bar" style="display:none">
+    <div class="stat-card">
+      <div class="val" id="stat-total">$0</div>
+      <div class="lbl">Monthly Burn</div>
+    </div>
+    <div class="stat-card alert-card">
+      <div class="val" id="stat-wasted">$0</div>
+      <div class="lbl">Wasted (Unused)</div>
+    </div>
+    <div class="stat-card">
+      <div class="val" id="stat-count">0</div>
+      <div class="lbl">Active Subs</div>
+    </div>
+    <div class="stat-card">
+      <div class="val" id="stat-ghost">0</div>
+      <div class="lbl">Ghost Charges</div>
+    </div>
+  </div>
+
+  <!-- Guilt Trip -->
+  <div id="guilt-trip"><p id="guilt-text"></p></div>
+
+  <!-- Connect Section (shown before any subs exist) -->
+  <div id="connect-section">
+    <p style="margin-bottom:8px">† Add your subscriptions manually, or load demo data to explore †</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:16px">
+      <button class="btn solid" id="add-first-btn">✦ Add Your First Subscription</button>
+      <button class="btn" id="scan-btn">⚔ Load Demo Data</button>
+    </div>
+    <div id="terminal"></div>
+  </div>
+
+  <!-- Tabs (shown after scan) -->
+  <div id="tabs-section" style="display:none">
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-tab="all">All Subscriptions</button>
+      <button class="tab-btn" data-tab="unused">Dead Weight</button>
+      <button class="tab-btn" data-tab="ghost">👻 Ghost Charges</button>
+      <button class="tab-btn" data-tab="graveyard">⚰ Graveyard</button>
+    </div>
+    <div id="subs-container"></div>
+    <div id="graveyard-section" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ===================== EMAIL MODAL ===================== -->
+<div id="email-modal">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-close">✕</button>
+    <h3>Cancellation Scroll</h3>
+    <div class="modal-body" id="email-body"></div>
+    <div class="modal-actions">
+      <button class="btn solid" id="copy-email-btn">Copy Email</button>
+      <button class="btn" id="modal-close2">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ADD SUBSCRIPTION MODAL ===================== -->
+<div id="add-modal" style="position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:100;display:none;align-items:center;justify-content:center;padding:16px">
+  <div class="modal-box" style="max-width:540px">
+    <button class="modal-close" id="add-modal-close">✕</button>
+    <h3 style="margin-bottom:20px">Inscribe a Subscription</h3>
+    <div class="form-grid" id="add-form">
+      <!-- Service Name -->
+      <div class="form-group full">
+        <label class="form-label">Service Name *</label>
+        <input type="text" id="af-name" placeholder="e.g. Netflix, Adobe CC..." maxlength="60"/>
+      </div>
+      <!-- Icon -->
+      <div class="form-group">
+        <label class="form-label">Icon (emoji)</label>
+        <input type="text" id="af-icon" placeholder="🎬" maxlength="4"/>
+      </div>
+      <!-- Category -->
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select id="af-category">
+          <option value="Streaming">Streaming</option>
+          <option value="Music">Music</option>
+          <option value="Software">Software</option>
+          <option value="Creative">Creative</option>
+          <option value="Gaming">Gaming</option>
+          <option value="Storage">Storage</option>
+          <option value="Wellness">Wellness</option>
+          <option value="Education">Education</option>
+          <option value="News">News</option>
+          <option value="Career">Career</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Finance">Finance</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <!-- Price -->
+      <div class="form-group">
+        <label class="form-label" id="af-price-label">Price *</label>
+        <input type="number" id="af-price" placeholder="9.99" min="0" step="0.01"/>
+        <span class="form-hint" id="af-price-hint">Enter in your selected currency</span>
+      </div>
+      <!-- Billing Cycle -->
+      <div class="form-group">
+        <label class="form-label">Billing Cycle</label>
+        <select id="af-cycle">
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </div>
+      <!-- Last Used -->
+      <div class="form-group">
+        <label class="form-label">Last Used Date</label>
+        <input type="date" id="af-lastused"/>
+        <span class="form-hint">Leave blank if unknown</span>
+      </div>
+      <!-- Mark as unused -->
+      <div class="form-group full" style="flex-direction:row;align-items:center;gap:12px;background:var(--black);border:1px solid #222;border-radius:var(--radius);padding:12px 16px">
+        <input type="checkbox" id="af-unused" style="width:18px;height:18px;flex-shrink:0;accent-color:var(--blood-bright)"/>
+        <div>
+          <label for="af-unused" class="form-label" style="margin:0;cursor:pointer">Mark as Unused / Dead Weight</label>
+          <div class="form-hint">Flags this sub for review and generates a Sever Ties button</div>
+        </div>
+      </div>
+    </div>
+    <div id="add-form-error" style="color:var(--blood-bright);font-size:.8rem;font-family:var(--mono);margin:12px 0;display:none"></div>
+    <div class="modal-actions" style="margin-top:20px">
+      <button class="btn solid" id="add-form-submit">✦ Add to Ledger</button>
+      <button class="btn" id="add-modal-close2">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   WEB AUDIO API – synthesized sound effects (no external files)
+   ============================================================ */
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let ctx;
+function getCtx(){ if(!ctx) ctx = new AudioCtx(); if(ctx.state==='suspended') ctx.resume(); return ctx; }
+
+function playClick(){
+  const c = getCtx();
+  const o = c.createOscillator();
+  const g = c.createGain();
+  const dist = c.createWaveShaper();
+  const curve = new Float32Array(256);
+  for(let i=0;i<128;i++) curve[i]=-1; for(let i=128;i<256;i++) curve[i]=1;
+  dist.curve=curve;
+  o.connect(dist); dist.connect(g); g.connect(c.destination);
+  o.type='sawtooth'; o.frequency.setValueAtTime(1200, c.currentTime);
+  o.frequency.exponentialRampToValueAtTime(80, c.currentTime+0.08);
+  g.gain.setValueAtTime(0.32, c.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime+0.08);
+  o.start(c.currentTime); o.stop(c.currentTime+0.1);
+}
+
+function playType(){
+  const c = getCtx();
+  const buf = c.createBuffer(1, c.sampleRate*0.04, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*(1-(i/d.length));
+  const src = c.createBufferSource();
+  const g = c.createGain();
+  const filt = c.createBiquadFilter();
+  filt.type='bandpass'; filt.frequency.value=3200; filt.Q.value=0.8;
+  src.buffer=buf; src.connect(filt); filt.connect(g); g.connect(c.destination);
+  g.gain.setValueAtTime(0.18, c.currentTime);
+  src.start(c.currentTime);
+}
+
+/* Attach sounds globally */
+document.addEventListener('click', e=>{
+  if(e.target.matches('button,a,.btn')) playClick();
+}, true);
+document.addEventListener('keydown', e=>{
+  if(e.target.tagName==='INPUT' && e.key.length===1) playType();
+}, true);
+
+/* ============================================================
+   MOCK SUBSCRIPTION DATA – edit this array to customise
+   ============================================================
+   Fields:
+     id        – unique string
+     name      – service name
+     icon      – emoji icon
+     price     – monthly price in USD (numbers only)
+     cycle     – 'monthly' | 'yearly'
+     category  – string label
+     lastUsed  – date string (ISO) – null means "never tracked"
+     unused    – true if not used recently
+     ghost     – true if under $5 sneaky charge
+   ============================================================ */
+const MOCK_SUBS = [
+  {id:'s1', name:'Netflix',       icon:'🎬', price:15.49, cycle:'monthly', category:'Streaming',  lastUsed:'2026-03-17', unused:false, ghost:false},
+  {id:'s2', name:'Spotify',       icon:'🎵', price:10.99, cycle:'monthly', category:'Music',      lastUsed:'2026-03-19', unused:false, ghost:false},
+  {id:'s3', name:'Adobe CC',      icon:'🎨', price:54.99, cycle:'monthly', category:'Creative',   lastUsed:'2026-01-05', unused:true,  ghost:false},
+  {id:'s4', name:'Hulu',          icon:'📺', price:17.99, cycle:'monthly', category:'Streaming',  lastUsed:'2025-12-10', unused:true,  ghost:false},
+  {id:'s5', name:'Amazon Prime',  icon:'📦', price:14.99, cycle:'monthly', category:'Shopping',   lastUsed:'2026-03-15', unused:false, ghost:false},
+  {id:'s6', name:'LinkedIn Prem', icon:'💼', price:39.99, cycle:'monthly', category:'Career',     lastUsed:'2025-11-01', unused:true,  ghost:false},
+  {id:'s7', name:'Calm',          icon:'🧘', price:14.99, cycle:'monthly', category:'Wellness',   lastUsed:'2025-09-20', unused:true,  ghost:false},
+  {id:'s8', name:'iCloud 50GB',   icon:'☁️', price:0.99, cycle:'monthly', category:'Storage',    lastUsed:'2026-03-19', unused:false, ghost:true},
+  {id:'s9', name:'Dropbox Basic', icon:'📁', price:1.99, cycle:'monthly', category:'Storage',    lastUsed:'2026-01-01', unused:true,  ghost:true},
+  {id:'s10',name:'Canva Pro',     icon:'✏️', price:12.99, cycle:'monthly', category:'Design',    lastUsed:'2026-02-28', unused:false, ghost:false},
+  {id:'s11',name:'Mystery App',   icon:'❓', price:3.49, cycle:'monthly', category:'Unknown',    lastUsed:null,          unused:true,  ghost:true},
+  {id:'s12',name:'Duolingo Plus', icon:'🦉', price:6.99, cycle:'monthly', category:'Education',  lastUsed:'2026-02-01', unused:false, ghost:false},
+];
+
+/* ============================================================
+   CURRENCY – all prices stored in USD, converted on render
+   ============================================================ */
+const CURRENCIES = {
+  USD:{ symbol:'$',  rate:1       },
+  EUR:{ symbol:'€',  rate:0.92    },
+  GBP:{ symbol:'£',  rate:0.79    },
+  INR:{ symbol:'₹',  rate:83.5    },
+  JPY:{ symbol:'¥',  rate:149.5   },
+  CAD:{ symbol:'C$', rate:1.36    },
+  AUD:{ symbol:'A$', rate:1.53    },
+  AED:{ symbol:'د.إ',rate:3.67    },
+  CHF:{ symbol:'Fr', rate:0.90    },
+  SGD:{ symbol:'S$', rate:1.34    },
+};
+
+let activeCurrency = localStorage.getItem('avarice_currency') || 'USD';
+
+/* Format a USD price into the active currency */
+function fmt(usdPrice){
+  const { symbol, rate } = CURRENCIES[activeCurrency] || CURRENCIES.USD;
+  const converted = usdPrice * rate;
+  /* JPY & INR: no decimals */
+  const decimals = ['JPY'].includes(activeCurrency) ? 0 : 2;
+  return symbol + converted.toFixed(decimals);
+}
+
+/* Restore saved currency selection */
+const currencySelect = document.getElementById('currency-select');
+currencySelect.value = activeCurrency;
+currencySelect.addEventListener('change', ()=>{
+  activeCurrency = currencySelect.value;
+  localStorage.setItem('avarice_currency', activeCurrency);
+  updateDashboard();
+});
+
+/* Guilt-trip comparisons */
+const GUILT_ITEMS = [
+  {label:'a round-trip flight to Bali',   perUnit:800},
+  {label:'coffees at a café',             perUnit:5},
+  {label:'nights in a decent hotel',     perUnit:90},
+  {label:'hardcover books',              perUnit:20},
+  {label:'months of groceries',          perUnit:250},
+];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let subs = JSON.parse(localStorage.getItem('avarice_subs') || '[]');
+let graveyard = JSON.parse(localStorage.getItem('avarice_graveyard') || '[]');
+let currentTab = 'all';
+let userName = localStorage.getItem('avarice_name') || '';
+
+/* ============================================================
+   GATE
+   ============================================================ */
+const gate = document.getElementById('gate');
+const nameInput = document.getElementById('name-input');
+const gateBtn = document.getElementById('gate-btn');
+
+function enterApp(name){
+  userName = name.trim();
+  localStorage.setItem('avarice_name', userName);
+  gate.classList.add('out');
+  setTimeout(()=>{ gate.style.display='none'; initApp(); }, 500);
+}
+
+gateBtn.addEventListener('click', ()=>{
+  const n = nameInput.value.trim();
+  if(!n){ nameInput.style.borderBottomColor='var(--blood-bright)'; return; }
+  enterApp(n);
+});
+nameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') gateBtn.click(); });
+nameInput.addEventListener('input', ()=>{ nameInput.style.borderBottomColor='var(--silver)'; });
+
+/* Auto-skip gate if name remembered */
+if(userName){
+  gate.style.display='none';
+  initApp();
+}
+
+/* ============================================================
+   INIT APP
+   ============================================================ */
+function initApp(){
+  const app = document.getElementById('app');
+  app.style.display = 'flex';
+  document.getElementById('greeting').innerHTML =
+    `Welcome back, <span>${userName}</span>`;
+  showDashboard();
+}
+
+/* ============================================================
+   SCAN ANIMATION
+   ============================================================ */
+const scanBtn = document.getElementById('scan-btn');
+const terminal = document.getElementById('terminal');
+
+const SCAN_LINES = [
+  '> Initializing dark ritual...',
+  '> Establishing encrypted channel...',
+  '> Breaching financial fortress...',
+  '> Scanning transaction ledgers...',
+  '> Detecting recurring blood pacts...',
+  '> Cross-referencing email scrolls...',
+  '> Flagging dead weight...',
+  '> Exposing ghost subscriptions...',
+  '> Calculating your losses...',
+  '> ████████████████ 100%',
+  '> Done. The truth is ugly.',
+];
+
+scanBtn.addEventListener('click', ()=>{
+  if(subs.length > 0 && !confirm('This will REPLACE your current subscriptions with demo data. Continue?')) return;
+  scanBtn.disabled = true;
+  terminal.style.display = 'block';
+  terminal.innerHTML = '';
+  let i = 0;
+  const interval = setInterval(()=>{
+    if(i >= SCAN_LINES.length){
+      clearInterval(interval);
+      setTimeout(()=>{
+        subs = [...MOCK_SUBS];
+        localStorage.setItem('avarice_subs', JSON.stringify(subs));
+        updateDashboard();
+      }, 700);
+      return;
+    }
+    const line = document.createElement('div');
+    line.textContent = SCAN_LINES[i];
+    terminal.appendChild(line);
+    terminal.scrollTop = terminal.scrollHeight;
+    i++;
+  }, 320);
+});
+
+/* ============================================================
+   DASHBOARD
+   ============================================================ */
+function showDashboard(){
+  /* Always hide connect section and show the full UI */
+  document.getElementById('connect-section').style.display = 'none';
+  document.getElementById('stats-bar').style.display = 'grid';
+  document.getElementById('tabs-section').style.display = 'block';
+  document.getElementById('add-sub-btn').style.display = 'inline-flex';
+  updateStats();
+  renderTab(currentTab);
+
+  /* Tab buttons – only attach listeners once */
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.replaceWith(btn.cloneNode(true)); /* clear old listeners */
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentTab = btn.dataset.tab;
+      renderTab(currentTab);
+    });
+  });
+}
+
+/* Refresh dashboard without re-attaching tab listeners */
+function updateDashboard(){
+  document.getElementById('connect-section').style.display = 'none';
+  document.getElementById('stats-bar').style.display = 'grid';
+  document.getElementById('tabs-section').style.display = 'block';
+  document.getElementById('add-sub-btn').style.display = 'inline-flex';
+  updateStats();
+  renderTab(currentTab);
+}
+
+/* ============================================================
+   STATS
+   ============================================================ */
+function updateStats(){
+  const active = subs.filter(s=>!s.cancelled);
+  const unused = active.filter(s=>s.unused);
+  const ghost  = active.filter(s=>s.ghost);
+  const total  = active.reduce((a,s)=>a+s.price,0);
+  const wasted = unused.reduce((a,s)=>a+s.price,0);
+
+  document.getElementById('stat-total').textContent  = fmt(total);
+  document.getElementById('stat-wasted').textContent = fmt(wasted);
+  document.getElementById('stat-count').textContent  = active.length;
+  document.getElementById('stat-ghost').textContent  = ghost.length;
+
+  /* Guilt trip */
+  const guiltDiv = document.getElementById('guilt-trip');
+  if(wasted > 0){
+    const pick = GUILT_ITEMS[Math.floor(Math.random()*GUILT_ITEMS.length)];
+    const units = Math.floor(wasted / pick.perUnit);
+    const yearly = (wasted*12).toFixed(0);
+    document.getElementById('guilt-text').innerHTML =
+      `You bleed <strong>${fmt(wasted)}/month (${fmt(wasted*12)}/year)</strong> on subscriptions you don't use. `+
+      (units>0 ? `That's <strong>${units} ${pick.label}</strong> vanishing into the void.` : 'Every dollar wasted is a silent oath broken.');
+    guiltDiv.style.display = 'block';
+  } else {
+    guiltDiv.style.display = 'none';
+  }
+}
+
+/* ============================================================
+   RENDER TAB
+   ============================================================ */
+function renderTab(tab){
+  const container = document.getElementById('subs-container');
+  const graveDiv  = document.getElementById('graveyard-section');
+
+  if(tab === 'graveyard'){
+    container.style.display = 'none';
+    graveDiv.style.display  = 'block';
+    renderGraveyard(graveDiv);
+    return;
+  }
+
+  container.style.display = 'block';
+  graveDiv.style.display  = 'none';
+
+  let filtered = subs.filter(s=>!s.cancelled);
+  if(tab === 'unused') filtered = filtered.filter(s=>s.unused);
+  if(tab === 'ghost')  filtered = filtered.filter(s=>s.ghost);
+
+  if(filtered.length === 0){
+    const emptyMsg = tab==='unused' ? 'No dead weight detected. You are efficient.' :
+                     tab==='ghost'  ? 'No ghost subscriptions found. Your ledger is clean.' :
+                     'Your ledger is empty. Click <strong>✦ Add Subscription</strong> above to begin.';
+    container.innerHTML = `<div class="empty-state"><div class="icon">✦</div><p>${emptyMsg}</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  filtered.forEach(sub=>container.appendChild(buildCard(sub)));
+}
+
+/* ============================================================
+   BUILD SUBSCRIPTION CARD
+   ============================================================ */
+function buildCard(sub){
+  const card = document.createElement('div');
+  card.className = 'sub-card' + (sub.unused?' unused':'') + (sub.ghost?' ghost':'');
+  card.id = 'card-'+sub.id;
+
+  const lastUsedStr = sub.lastUsed
+    ? `Last used: ${new Date(sub.lastUsed).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`
+    : 'Last used: Unknown';
+
+  card.innerHTML = `
+    <div class="sub-icon">${sub.icon}</div>
+    <div class="sub-info">
+      <div class="sub-name">${sub.name}</div>
+      <div class="sub-meta">
+        ${sub.category} · ${lastUsedStr}
+        ${sub.unused ? '<span class="unused-badge">⚠ UNUSED</span>' : ''}
+        ${sub.ghost  ? '<span class="ghost-badge">👻 GHOST</span>' : ''}
+      </div>
+    </div>
+    <div>
+      <div class="sub-price">${fmt(sub.price)}</div>
+      <div class="sub-cycle">${sub.cycle}</div>
+    </div>
+    <div class="sub-actions">
+      ${sub.unused ? `<button class="btn danger" onclick="severId('${sub.id}')">⚔ Sever Ties</button>` : ''}
+      <button class="btn" onclick="keepId('${sub.id}')">✓ Keep</button>
+      <button class="btn" style="border-color:#444;color:#666;padding:10px 14px" onclick="deleteSub('${sub.id}')" title="Delete">🗑</button>
+    </div>`;
+  return card;
+}
+
+/* ============================================================
+   SEVER TIES → show email modal
+   ============================================================ */
+function severId(id){
+  const sub = subs.find(s=>s.id===id);
+  if(!sub) return;
+  const email = generateEmail(sub);
+  document.getElementById('email-body').textContent = email;
+  document.getElementById('email-modal').classList.add('open');
+
+  /* Store pending cancel */
+  document.getElementById('copy-email-btn').onclick = ()=>{
+    navigator.clipboard.writeText(email).catch(()=>{});
+    confirmCancel(id);
+    document.getElementById('email-modal').classList.remove('open');
+  };
+}
+
+function keepId(id){
+  const sub = subs.find(s=>s.id===id);
+  if(sub){ sub.unused=false; }
+  localStorage.setItem('avarice_subs', JSON.stringify(subs));
+  updateStats(); renderTab(currentTab);
+}
+
+function confirmCancel(id){
+  const sub = subs.find(s=>s.id===id);
+  if(!sub) return;
+  sub.cancelled = true;
+  sub.cancelledOn = new Date().toISOString().slice(0,10);
+  graveyard.push({...sub});
+  localStorage.setItem('avarice_subs', JSON.stringify(subs));
+  localStorage.setItem('avarice_graveyard', JSON.stringify(graveyard));
+  updateStats(); renderTab(currentTab);
+}
+
+/* ============================================================
+   GENERATE CANCELLATION EMAIL
+   ============================================================ */
+function generateEmail(sub){
+  const today = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  return `Subject: Cancellation of My ${sub.name} Subscription
+
+To Whom It May Concern,
+
+I am writing to formally request the cancellation of my ${sub.name} subscription, effective immediately.
+
+My account details are on file with your service. Please process this cancellation and confirm via email that no further charges will be applied to my payment method.
+
+Additionally, I request that you:
+  1. Confirm the cancellation in writing to this email address.
+  2. Immediately cease all recurring billing associated with my account.
+  3. Provide a refund for any unused portion of the current billing period, if applicable.
+
+I appreciate your prompt attention to this matter. Please respond within 5 business days to confirm that this cancellation has been processed.
+
+Regards,
+${userName}
+
+Date: ${today}`;
+}
+
+/* ============================================================
+   GRAVEYARD
+   ============================================================ */
+function renderGraveyard(container){
+  if(graveyard.length === 0){
+    container.innerHTML = `<div class="empty-state"><div class="icon">⚰</div><p>The graveyard is empty. No subscriptions have been severed yet.</p></div>`;
+    return;
+  }
+  const totalSaved = graveyard.reduce((a,s)=>a+(s.price*12),0);
+  container.innerHTML = `
+    <div id="graveyard-header">
+      <div>
+        <div style="font-size:.7rem;color:#666;letter-spacing:.12em;text-transform:uppercase;font-family:var(--mono)">Yearly savings reclaimed</div>
+        <div id="total-saved-val">$${totalSaved.toFixed(2)}</div>
+      </div>
+      <button class="btn" onclick="resetGraveyard()">Clear Records</button>
+    </div>`;
+  graveyard.forEach(s=>{
+    const d = document.createElement('div');
+    d.className='graveyard-card';
+    d.innerHTML=`
+      <div class="sub-icon" style="opacity:.4">${s.icon}</div>
+      <div class="grave-name">${s.name}</div>
+      <div>
+        <div class="grave-saved">+${fmt(s.price*12)}/yr</div>
+        <div class="grave-date">Severed ${s.cancelledOn || 'today'}</div>
+      </div>`;
+    container.appendChild(d);
+  });
+}
+
+function resetGraveyard(){
+  if(!confirm('Clear all graveyard records?')) return;
+  graveyard=[];
+  localStorage.setItem('avarice_graveyard','[]');
+  renderTab('graveyard');
+}
+
+/* ============================================================
+   MODAL CLOSE
+   ============================================================ */
+['modal-close','modal-close2'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',()=>{
+    document.getElementById('email-modal').classList.remove('open');
+  });
+});
+document.getElementById('email-modal').addEventListener('click', e=>{
+  if(e.target===e.currentTarget) document.getElementById('email-modal').classList.remove('open');
+});
+
+/* ============================================================
+   ADD SUBSCRIPTION MODAL
+   ============================================================ */
+function openAddModal(){
+  document.getElementById('add-modal').style.display = 'flex';
+  document.getElementById('af-name').value = '';
+  document.getElementById('af-icon').value = '';
+  document.getElementById('af-price').value = '';
+  document.getElementById('af-lastused').value = '';
+  document.getElementById('af-unused').checked = false;
+  document.getElementById('add-form-error').style.display = 'none';
+  /* Update price label to show the currently active currency */
+  const { symbol } = CURRENCIES[activeCurrency] || CURRENCIES.USD;
+  document.getElementById('af-price-label').textContent = `Price (${activeCurrency}) *`;
+  document.getElementById('af-price-hint').textContent =
+    activeCurrency === 'USD'
+      ? 'Enter the price exactly as charged'
+      : `Enter in ${symbol} ${activeCurrency} – will be converted to USD internally`;
+  setTimeout(()=>document.getElementById('af-name').focus(), 50);
+}
+function closeAddModal(){
+  document.getElementById('add-modal').style.display = 'none';
+}
+
+document.getElementById('add-sub-btn').addEventListener('click', openAddModal);
+document.getElementById('add-first-btn').addEventListener('click', openAddModal);
+document.getElementById('add-modal-close').addEventListener('click', closeAddModal);
+document.getElementById('add-modal-close2').addEventListener('click', closeAddModal);
+document.getElementById('add-modal').addEventListener('click', e=>{
+  if(e.target === e.currentTarget) closeAddModal();
+});
+
+document.getElementById('add-form-submit').addEventListener('click', ()=>{
+  const name       = document.getElementById('af-name').value.trim();
+  const enteredAmt = parseFloat(document.getElementById('af-price').value);
+  const icon       = document.getElementById('af-icon').value.trim() || '📋';
+  const cat        = document.getElementById('af-category').value;
+  const cycle      = document.getElementById('af-cycle').value;
+  const lastUsed   = document.getElementById('af-lastused').value || null;
+  const unused     = document.getElementById('af-unused').checked;
+  const errEl      = document.getElementById('add-form-error');
+
+  if(!name){ errEl.textContent='Service name is required.'; errEl.style.display='block'; return; }
+  if(isNaN(enteredAmt)||enteredAmt<0){ errEl.textContent='Enter a valid price (0 or more).'; errEl.style.display='block'; return; }
+  errEl.style.display = 'none';
+
+  /* Convert entered price back to USD for internal storage */
+  const rate    = (CURRENCIES[activeCurrency] || CURRENCIES.USD).rate;
+  const priceUSD = enteredAmt / rate;
+
+  const newSub = {
+    id: 'u'+Date.now(),
+    name, icon,
+    price: priceUSD,   /* always stored in USD */
+    cycle, category: cat, lastUsed,
+    unused,
+    ghost: priceUSD < 5,  /* ghost = under $5 USD */
+    cancelled: false,
+  };
+  subs.push(newSub);
+  localStorage.setItem('avarice_subs', JSON.stringify(subs));
+  closeAddModal();
+  updateDashboard();
+});
+
+/* ============================================================
+   DELETE SUBSCRIPTION
+   ============================================================ */
+function deleteSub(id){
+  subs = subs.filter(s=>s.id!==id);
+  localStorage.setItem('avarice_subs', JSON.stringify(subs));
+  updateDashboard();
+}
+
+/* ============================================================
+   EXPOSE to inline onclick handlers
+   ============================================================ */
+window.severId = severId;
+window.keepId  = keepId;
+window.resetGraveyard = resetGraveyard;
+window.deleteSub = deleteSub;
+</script>
+</body>
+</html>
